@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title> WiFi CDMX</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+
+<style>
+
+body{
+background:#f4f6f9;
+}
+
+.sidebar{
+width:230px;
+min-height:100vh;
+background:#111827;
+color:white;
+}
+
+.sidebar a{
+display:block;
+padding:12px;
+color:white;
+text-decoration:none;
+}
+
+.sidebar a:hover{
+background:#1f2937;
+}
+
+.bg-orange{
+background:#ff6600;
+}
+
+.text-orange{
+color:#ff6600;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="d-flex">
+
+<!-- SIDEBAR -->
+
+<div class="sidebar p-3">
+
+<h4 class="text-orange text-center">Panel</h4>
+<hr>
+
+
+<a href="estadisticas.html">
+<i class="bi bi-bar-chart"></i> Estadísticas
+</a>
+
+
+<a href="#" id="btnInsertarMenu">
+<i class="bi bi-plus-circle"></i> Insertar
+</a>
+
+<a href="login.html" class="text-danger">
+<i class="bi bi-box-arrow-right"></i> Cerrar sesión
+</a>
+
+</div>
+
+<!-- CONTENIDO -->
+
+<div class="p-4 w-100">
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+
+<h3>Dashboard WiFi CDMX</h3>
+
+<span class="badge bg-orange" id="usuarioActivo"></span>
+
+</div>
+
+<!-- BUSCADOR -->
+
+<div class="row mb-3">
+<div class="col-md-4">
+
+<input
+type="text"
+id="buscarAlcaldia"
+class="form-control"
+placeholder="Buscar alcaldía">
+
+</div>
+</div>
+
+<!-- CARDS -->
+
+<div class="row mb-4">
+
+<div class="col-md-4">
+<div class="card shadow text-center">
+<div class="card-body">
+<h5>Total registros</h5>
+<h3 id="totalRegistros">0</h3>
+</div>
+</div>
+</div>
+
+<div class="col-md-4">
+<div class="card shadow text-center">
+<div class="card-body">
+<h5>Alcaldías</h5>
+<h3 id="totalAlcaldias">0</h3>
+</div>
+</div>
+</div>
+
+<div class="col-md-4">
+<div class="card shadow text-center">
+<div class="card-body">
+<h5>Programa frecuente</h5>
+<h3 id="programaFrecuente">-</h3>
+</div>
+</div>
+</div>
+
+</div>
+
+<!-- TABLA -->
+
+<div class="card shadow">
+
+<div class="card-header bg-dark text-white">
+Lista de Ubicaciones
+</div>
+
+<div class="card-body">
+
+<table class="table table-hover">
+
+<thead class="table-dark">
+<tr>
+
+<th>ID</th>
+<th>Programa</th>
+<th>Latitud</th>
+<th>Longitud</th>
+<th>Alcaldía</th>
+<th id="colAcciones">Acciones</th>
+
+</tr>
+</thead>
+
+<tbody id="tablaDatos"></tbody>
+
+</table>
+
+<div class="d-flex justify-content-between">
+
+<button class="btn btn-dark" onclick="paginaAnterior()">Anterior</button>
+<button class="btn btn-dark" onclick="paginaSiguiente()">Siguiente</button>
+
+</div>
+
+</div>
+</div>
+
+</div>
+</div>
+
+<script>
+
+let paginaActual=1;
+
+const usuario=localStorage.getItem("usuario");
+const password=localStorage.getItem("password");
+const rol=localStorage.getItem("rol");
+
+if(!usuario || !password){
+
+alert("Debes iniciar sesión");
+window.location.href="login.html";
+
+}
+
+document.getElementById("usuarioActivo").innerText=usuario+" ("+rol+")";
+
+
+// ================= PERMISOS SEGUN ROL =================
+// ================= PERMISOS SEGUN ROL =================
+
+// Solo el rol "invitado" no puede modificar datos
+if(rol === "invitado"){
+
+document.getElementById("btnInsertarMenu").style.display="none";
+document.getElementById("colAcciones").style.display="none";
+
+}
+
+
+// ================= CARGAR DATOS =================
+
+function cargarDatos(){
+
+const alcaldiaBusqueda=document.getElementById("buscarAlcaldia").value;
+
+fetch(`/api/datos?pagina=${paginaActual}&alcaldia=${alcaldiaBusqueda}`,{
+
+headers:{
+usuario:usuario,
+password:password
+}
+
+})
+
+.then(res=>res.json())
+
+.then(data=>{
+
+const tabla=document.getElementById("tablaDatos");
+tabla.innerHTML="";
+
+let alcaldias=new Set();
+let programas={};
+
+data.forEach(item=>{
+
+let botones="";
+
+if(rol==="admin1" || rol==="invitado1"){
+
+botones=`
+
+<button class="btn btn-warning btn-sm"
+onclick="editar('${item.id}')">
+Editar
+</button>
+
+<button class="btn btn-danger btn-sm"
+onclick="eliminar('${item.id}')">
+Eliminar
+</button>
+
+`;
+
+}
+
+if(rol==="admin2" || rol==="invitado1"){
+
+botones=`
+
+<button class="btn btn-warning btn-sm"
+onclick="editar('${item.id}')">
+Editar
+</button>
+
+`;
+
+}
+
+tabla.innerHTML+=`
+
+<tr>
+
+<td>${item.id}</td>
+<td>${item.programa}</td>
+<td>${item.latitud}</td>
+<td>${item.longitud}</td>
+<td>${item.alcaldia}</td>
+
+<td>${botones}</td>
+
+</tr>
+
+`;
+
+if(item.alcaldia) alcaldias.add(item.alcaldia);
+
+if(item.programa){
+programas[item.programa]=(programas[item.programa]||0)+1;
+}
+
+});
+
+document.getElementById("totalRegistros").innerText=data.length;
+document.getElementById("totalAlcaldias").innerText=alcaldias.size;
+
+let maxPrograma="-";
+
+if(Object.keys(programas).length>0){
+
+maxPrograma=Object.keys(programas).reduce((a,b)=>
+programas[a]>programas[b]?a:b
+);
+
+}
+
+document.getElementById("programaFrecuente").innerText=maxPrograma;
+
+});
+
+}
+
+
+// ================= INSERT =================
+
+document.getElementById("btnInsertarMenu").onclick=async function(){
+
+const id=prompt("ID del punto WiFi");
+const programa=prompt("Programa");
+const latitud=prompt("Latitud");
+const longitud=prompt("Longitud");
+const alcaldia=prompt("Alcaldia");
+
+if(!id || !programa || !alcaldia){
+
+alert("ID, Programa y Alcaldía son obligatorios");
+return;
+
+}
+
+try{
+
+const res=await fetch("/api/datos",{
+
+method:"POST",
+
+headers:{
+"Content-Type":"application/json",
+usuario:usuario,
+password:password
+},
+
+body:JSON.stringify({
+
+id,
+programa,
+latitud,
+longitud,
+alcaldia
+
+})
+
+});
+
+const data=await res.json();
+
+if(res.ok){
+
+alert("Registro insertado correctamente");
+
+}else{
+
+alert(data.error);
+
+}
+
+cargarDatos();
+
+}catch(error){
+
+alert("Error conectando con el servidor");
+
+}
+
+};
+
+
+// ================= EDITAR =================
+
+async function editar(id){
+
+const programa=prompt("Nuevo programa");
+const latitud=prompt("Nueva latitud");
+const longitud=prompt("Nueva longitud");
+const alcaldia=prompt("Nueva alcaldia");
+
+try{
+
+const res=await fetch("/api/datos/"+id,{
+
+method:"PUT",
+
+headers:{
+"Content-Type":"application/json",
+usuario:usuario,
+password:password
+},
+
+body:JSON.stringify({
+
+programa,
+latitud,
+longitud,
+alcaldia
+
+})
+
+});
+
+const data=await res.json();
+
+if(res.ok){
+
+alert("Registro actualizado correctamente");
+
+}else{
+
+alert(data.error);
+
+}
+
+cargarDatos();
+
+}catch(error){
+
+alert("Error conectando con el servidor");
+
+}
+
+}
+
+
+// ================= DELETE =================
+
+async function eliminar(id){
+
+if(!confirm("Eliminar registro?")) return;
+
+try{
+
+const res=await fetch("/api/datos/"+id,{
+
+method:"DELETE",
+
+headers:{
+usuario:usuario,
+password:password
+}
+
+});
+
+const data=await res.json();
+
+if(res.ok){
+
+alert("Registro eliminado");
+
+}else{
+
+alert(data.error);
+
+}
+
+cargarDatos();
+
+}catch(error){
+
+alert("Error conectando con el servidor");
+
+}
+
+}
+
+
+// ================= PAGINACION =================
+
+function paginaAnterior(){
+
+if(paginaActual>1){
+paginaActual--;
+cargarDatos();
+}
+
+}
+
+function paginaSiguiente(){
+
+paginaActual++;
+cargarDatos();
+
+}
+
+
+// ================= BUSCADOR =================
+
+document.getElementById("buscarAlcaldia")
+.addEventListener("input",()=>{
+
+paginaActual=1;
+cargarDatos();
+
+});
+
+
+// ================= INICIO =================
+
+document.addEventListener("DOMContentLoaded",()=>{
+
+cargarDatos();
+
+});
+
+</script>
+
+</body>
+</html>
